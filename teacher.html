@@ -72,7 +72,10 @@
     <div class="card">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
         <h3 class="section-title" style="font-size:15px; margin:0;">Danh sách học sinh</h3>
-        <button id="exportBtn" class="export-btn" type="button"><i class="fa-solid fa-file-csv"></i> Xuất bảng thống kê (CSV)</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="exportXlsxBtn" class="export-btn" type="button"><i class="fa-solid fa-file-excel"></i> Xuất Excel (.xlsx)</button>
+          <button id="exportBtn" class="export-btn" type="button"><i class="fa-solid fa-file-csv"></i> Xuất CSV</button>
+        </div>
       </div>
       <div id="exportMsg" style="display:none; font-size:12px; color:var(--red); margin-bottom:6px;"></div>
       <div id="tableWrap">
@@ -117,6 +120,7 @@
 
 <script src="nav.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script type="module">
 import { watchAuth, logout, getUserProfile } from "./auth-web.js";
 import { getOrCreateTeacherClass, listClassMembers } from "./classes-shared.js";
@@ -128,6 +132,7 @@ const copyCodeBtn = document.getElementById("copyCodeBtn");
 const membersBody = document.getElementById("membersBody");
 const emptyState = document.getElementById("emptyState");
 const exportBtn = document.getElementById("exportBtn");
+const exportXlsxBtn = document.getElementById("exportXlsxBtn");
 const exportMsg = document.getElementById("exportMsg");
 let currentMembers = [];
 let currentClassCode = "";
@@ -236,14 +241,16 @@ function showExportMsg(text) {
   exportMsg.style.display = text ? "block" : "none";
 }
 
-exportBtn.onclick = () => {
+// Dựng bảng dữ liệu xuất (dùng chung cho CSV và Excel). Trả về null nếu lớp chưa có học sinh.
+function buildExportTable() {
   if (!currentMembers.length) {
     showExportMsg("Lớp chưa có học sinh nào nên chưa có dữ liệu để xuất. Hãy gửi mã lớp cho học sinh nhập ở trang Learning Passport.");
-    return;
+    return null;
   }
   showExportMsg("");
 
-  const rows = [["Học sinh", "ACI TB", "Nỗ lực TB", "Độ phức tạp TB", "Số câu hỏi", "Mức rủi ro", "Hoạt động gần nhất"]];
+  const header = ["Học sinh", "ACI TB", "Nỗ lực TB", "Độ phức tạp TB", "Số câu hỏi", "Mức rủi ro", "Hoạt động gần nhất"];
+  const rows = [header];
   currentMembers
     .slice()
     .sort((a, b) => (b.avgAci || 0) - (a.avgAci || 0))
@@ -263,17 +270,46 @@ exportBtn.onclick = () => {
     currentMembers.reduce((s, m) => s + (m.entryCount || 0), 0),
     `${currentMembers.filter((m) => m.riskBand === "high").length} HS rủi ro cao`,
     `${currentMembers.length} học sinh (${withData.length} có dữ liệu)`]);
+  return rows;
+}
 
-  const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
+function exportFileName(ext) {
   const day = new Date().toISOString().slice(0, 10);
+  return `thong-ke-lop-${currentClassCode || "lop"}-${day}.${ext}`;
+}
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
   a.href = url;
-  a.download = `thong-ke-lop-${currentClassCode || "lop"}-${day}.csv`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+exportBtn.onclick = () => {
+  const rows = buildExportTable();
+  if (!rows) return;
+  const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  saveBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), exportFileName("csv"));
+};
+
+exportXlsxBtn.onclick = () => {
+  const rows = buildExportTable();
+  if (!rows) return;
+  if (typeof XLSX === "undefined") {
+    showExportMsg("Chưa tải được thư viện xuất Excel (cần có mạng). Bạn có thể dùng nút Xuất CSV, Excel vẫn mở được file này.");
+    return;
+  }
+  // Chống Excel hiểu nhầm văn bản là công thức (giống bản CSV), số vẫn giữ kiểu số
+  const safe = rows.map((r) => r.map((v) => (typeof v === "string" && /^[=+\-@]/.test(v)) ? "'" + v : v));
+  const ws = XLSX.utils.aoa_to_sheet(safe);
+  ws["!cols"] = [{ wch: 34 }, { wch: 9 }, { wch: 11 }, { wch: 15 }, { wch: 11 }, { wch: 18 }, { wch: 26 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Thống kê lớp");
+  XLSX.writeFile(wb, exportFileName("xlsx"));
 };
 
 // ═══════════ Biểu đồ tổng quan (Chart.js) ═══════════
