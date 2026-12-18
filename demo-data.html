@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<title>Tạo dữ liệu ảo — AI SMART</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="style.css" />
+<style>
+  body{ padding-top:0; }
+  .hidden{ display:none !important; }
+  .bar{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 5%; height:64px;
+    border-bottom:1px solid var(--border); background:#fff; }
+  .bar .brand{ display:flex; align-items:center; gap:10px; font-family:'Fraunces',serif; font-size:18px; font-weight:700; }
+  .bar .brand small{ font-family:'DM Sans',sans-serif; font-size:11px; font-weight:700; color:#fff; background:#8e44ad;
+    border-radius:999px; padding:2px 9px; letter-spacing:.5px; }
+  .gate{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .gate .auth-card{ text-align:center; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .field label{ display:block; font-size:12px; font-weight:700; color:var(--text-mid); margin-bottom:5px; }
+  .field input, .field select{ width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:12px;
+    font:inherit; font-size:14px; background:#fff; color:var(--text-dark); }
+  .field input:focus, .field select:focus{ outline:none; border-color:var(--orange); }
+  .field .hint{ font-size:11px; color:var(--text-dim); margin-top:4px; }
+  .full{ grid-column:1 / -1; }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  .btn{ padding:11px 18px; border-radius:12px; border:none; cursor:pointer; font:inherit; font-size:13.5px; font-weight:700;
+    color:#fff; background:linear-gradient(135deg,var(--orange2),var(--orange)); }
+  .btn:disabled{ opacity:.55; cursor:not-allowed; }
+  .btn.ghost{ background:#fff; color:var(--text-dark); border:1.5px solid var(--border); }
+  .btn.danger{ background:#fff; color:var(--red); border:1.5px solid var(--red); }
+  .note{ font-size:12.5px; line-height:1.55; color:var(--text-mid); background:var(--orange-pale); border:1px solid var(--border);
+    border-radius:14px; padding:12px 14px; margin-bottom:16px; }
+  .note b{ color:var(--text-dark); }
+  #log{ margin-top:16px; background:#2c3e50; color:#ecf0f1; border-radius:14px; padding:14px 16px; font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:12px; line-height:1.6; max-height:320px; overflow:auto; white-space:pre-wrap; display:none; }
+  #log .ok{ color:#58d68d; } #log .err{ color:#ff8f8f; } #log .dim{ color:#9aa7b3; }
+  .progress{ height:8px; background:var(--border); border-radius:999px; overflow:hidden; margin-top:14px; display:none; }
+  .progress > div{ height:100%; width:0; background:linear-gradient(90deg,var(--orange2),var(--orange)); transition:width .2s; }
+  .sum{ margin-top:6px; font-size:12px; }
+  .sum.bad{ color:var(--red); font-weight:700; }
+  @media (max-width:700px){ .grid{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<!-- Cổng mật khẩu (dùng chung mật khẩu với trang quản trị) -->
+<div id="gate" class="gate">
+  <div class="auth-card">
+    <h1>Công cụ dữ liệu ảo</h1>
+    <p class="subtitle">Chỉ dành cho người quản trị. Nhập mật khẩu quản trị để tiếp tục.</p>
+    <input id="gatePass" type="password" placeholder="Mật khẩu quản trị" autocomplete="off" />
+    <button id="gateBtn" class="primary-btn">Vào</button>
+    <p id="gateMsg" style="color:var(--red); font-size:12.5px; margin-top:10px;"></p>
+  </div>
+</div>
+
+<div id="page" class="hidden">
+  <div class="bar">
+    <div class="brand"><i class="fa-solid fa-flask" style="color:var(--orange)"></i> AI SMART <small>DỮ LIỆU ẢO</small></div>
+    <a href="admin.html" class="btn ghost" style="text-decoration:none;"><i class="fa-solid fa-arrow-left"></i> Về trang quản trị</a>
+  </div>
+
+  <main class="content" style="max-width:820px;">
+    <div class="section-label"><i class="fa-solid fa-user-plus"></i> Thêm dữ liệu ảo</div>
+    <h2 class="section-title">Tạo học sinh ngẫu nhiên vào một lớp</h2>
+
+    <div class="note">
+      Mỗi học sinh ảo là một <b>tài khoản thật</b> (email dạng <code>…@demo.aismart.test</code>, cùng một mật khẩu bên dưới), được tạo và tham gia lớp
+      đúng như học sinh thật nên không cần sửa Firestore Rules. Sau khi tạo, mở <b>teacher.html</b> bằng tài khoản giáo viên của lớp để xem bảng,
+      biểu đồ và thử nút xuất CSV. Học sinh ảo luôn có đuôi email <code>@demo.aismart.test</code> để dễ nhận ra và xóa.
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div class="field full">
+          <label for="classCode">Mã lớp học</label>
+          <input id="classCode" maxlength="12" placeholder="Ví dụ: 5DTMBX" style="text-transform:uppercase; letter-spacing:3px; font-weight:700;" />
+        </div>
+
+        <div class="field">
+          <label for="count">Số học sinh cần tạo</label>
+          <input id="count" type="number" min="1" max="40" value="12" />
+          <div class="hint">Tối đa 40 mỗi lần. Tạo nhiều quá nhanh có thể bị Firebase tạm chặn.</div>
+        </div>
+        <div class="field">
+          <label for="prefix">Tiền tố email</label>
+          <input id="prefix" value="demo" maxlength="12" />
+          <div class="hint">Ví dụ <code>demo.minhanh482@demo.aismart.test</code></div>
+        </div>
+
+        <div class="field">
+          <label for="pLow">% mức rủi ro Thấp</label>
+          <input id="pLow" type="number" min="0" max="100" value="45" />
+        </div>
+        <div class="field">
+          <label for="pMid">% mức rủi ro Trung bình</label>
+          <input id="pMid" type="number" min="0" max="100" value="35" />
+        </div>
+        <div class="field">
+          <label for="pHigh">% mức rủi ro Cao</label>
+          <input id="pHigh" type="number" min="0" max="100" value="20" />
+        </div>
+        <div class="field">
+          <label for="pNone">% học sinh chưa có dữ liệu</label>
+          <input id="pNone" type="number" min="0" max="100" value="10" />
+          <div class="hint">Đã vào lớp nhưng chưa dùng Chatbot (hiện dấu "-").</div>
+        </div>
+        <div class="field full">
+          <div id="sum" class="sum"></div>
+        </div>
+
+        <div class="field">
+          <label for="qMin">Số câu hỏi tối thiểu</label>
+          <input id="qMin" type="number" min="1" max="500" value="5" />
+        </div>
+        <div class="field">
+          <label for="qMax">Số câu hỏi tối đa</label>
+          <input id="qMax" type="number" min="1" max="500" value="60" />
+        </div>
+
+        <div class="field">
+          <label for="days">Hoạt động trong vòng (ngày)</label>
+          <input id="days" type="number" min="1" max="365" value="14" />
+        </div>
+        <div class="field">
+          <label for="password">Mật khẩu chung của học sinh ảo</label>
+          <input id="password" value="Demo@123456" />
+          <div class="hint">Tối thiểu 6 ký tự. Dùng để đăng nhập thử bằng tài khoản học sinh ảo.</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="runBtn" class="btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Tạo học sinh ảo</button>
+        <button id="cleanBtn" class="btn danger"><i class="fa-solid fa-trash"></i> Xóa học sinh ảo của lớp này</button>
+      </div>
+      <div class="hint" style="font-size:11.5px; color:var(--text-dim); margin-top:8px;">
+        Nút xóa cần bạn đang đăng nhập bằng <b>tài khoản giáo viên của lớp</b> ở cùng trình duyệt (để đọc danh sách lớp).
+      </div>
+
+      <div class="progress" id="progress"><div id="bar"></div></div>
+      <div id="log"></div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import { firebaseConfig, auth as mainAuth, db as mainDb } from "./firebase-config.js";
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, deleteUser, signOut,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, setDoc, deleteDoc, collection, getDocs, query, where, limit, serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+const DEMO_DOMAIN = "demo.aismart.test";
+
+/* ══════════ Cổng mật khẩu (cùng mật khẩu với admin.html) ══════════ */
+const PASS_HASH = "03f184975659327642443cf1076df192b10556b0b583a10d7d11605261a1482d";
+const SESSION_KEY = "aismart_admin_ok";
+const MAX_TRIES = 5, LOCK_MS = 30 * 1000;
+let tries = 0, lockedUntil = 0;
+
+async function sha256(text) {
+  if (!(window.crypto && crypto.subtle)) return null;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function readSession() { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; } }
+function writeSession(v) { try { v ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
+
+function openPage() { $("gate").classList.add("hidden"); $("page").classList.remove("hidden"); updateSum(); }
+
+async function tryUnlock() {
+  const msg = $("gateMsg");
+  const now = Date.now();
+  if (now < lockedUntil) { msg.textContent = `Thử sai quá nhiều lần. Đợi ${Math.ceil((lockedUntil - now) / 1000)} giây.`; return; }
+  const h = await sha256($("gatePass").value);
+  if (h === null) { msg.textContent = "Cần mở trang bằng https hoặc localhost để kiểm tra mật khẩu."; return; }
+  $("gatePass").value = "";
+  if (h === PASS_HASH) { writeSession(true); msg.textContent = ""; openPage(); return; }
+  tries++;
+  if (tries >= MAX_TRIES) { tries = 0; lockedUntil = Date.now() + LOCK_MS; msg.textContent = "Sai quá 5 lần. Đã khóa 30 giây."; }
+  else msg.textContent = `Sai mật khẩu (${tries}/${MAX_TRIES}).`;
+}
+$("gateBtn").onclick = tryUnlock;
+$("gatePass").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+if (readSession()) openPage();
+
+/* ══════════ Tiện ích ══════════ */
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const num = (id, def) => { const v = parseInt($(id).value, 10); return Number.isFinite(v) ? v : def; };
+
+const NAMES = ["minhanh","baoloc","thuytien","quanghuy","ngocdiep","hoanglong","khanhlinh","thanhtam","giabao","phuongthao",
+  "ducminh","myduyen","tuananh","bichngoc","nhathao","anhkhoa","huongly","trungkien","thaonguyen","vietanh",
+  "kimngan","hoaian","quocbao","yennhi","tandat","lethu","hongphuc","camtu","thanhson","diemquynh"];
+
+function log(text, cls = "") {
+  const el = $("log");
+  el.style.display = "block";
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = text;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function setProgress(done, total) {
+  $("progress").style.display = "block";
+  $("bar").style.width = (total ? Math.round(done / total * 100) : 0) + "%";
+}
+function setBusy(b) { $("runBtn").disabled = b; $("cleanBtn").disabled = b; }
+
+function updateSum() {
+  const total = num("pLow", 0) + num("pMid", 0) + num("pHigh", 0);
+  const el = $("sum");
+  if (total === 100) { el.className = "sum"; el.textContent = "Tổng Thấp + Trung bình + Cao = 100% ✓ (tỷ lệ \"chưa có dữ liệu\" được tính riêng, trước khi chia mức rủi ro)"; }
+  else { el.className = "sum bad"; el.textContent = `Tổng Thấp + Trung bình + Cao đang là ${total}%, cần đúng 100%.`; }
+}
+["pLow", "pMid", "pHigh"].forEach((id) => $(id).addEventListener("input", updateSum));
+
+/* ══════════ Sinh dữ liệu ngẫu nhiên (khớp cách Passport tính: rủi ro ≥66 cao, ≥33 trung bình) ══════════ */
+function genSummary(band, opts) {
+  const ranges = {
+    low:  { aci: [8, 34],  effort: [60, 92], risk: [8, 32] },
+    mid:  { aci: [36, 64], effort: [38, 66], risk: [34, 64] },
+    high: { aci: [67, 96], effort: [8, 38],  risk: [67, 95] },
+  }[band];
+  const lastActive = new Date(Date.now() - rnd(0, opts.days * 24 * 60) * 60 * 1000).toISOString();
+  return {
+    avgAci: rnd(...ranges.aci),
+    avgEffort: rnd(...ranges.effort),
+    avgComplexity: rnd(20, 90),
+    entryCount: rnd(opts.qMin, Math.max(opts.qMin, opts.qMax)),
+    riskBand: band,
+    lastActive,
+  };
+}
+const emptySummary = () => ({ avgAci: null, avgEffort: null, avgComplexity: null, entryCount: 0, riskBand: null, lastActive: null });
+
+function buildPlan(n, pLow, pMid, pHigh, pNone) {
+  const noneN = Math.round(n * pNone / 100);
+  const dataN = n - noneN;
+  const high = Math.round(dataN * pHigh / 100);
+  const mid = Math.round(dataN * pMid / 100);
+  const low = Math.max(0, dataN - high - mid);
+  const plan = [
+    ...Array(low).fill("low"), ...Array(mid).fill("mid"), ...Array(high).fill("high"), ...Array(noneN).fill(null),
+  ];
+  for (let i = plan.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [plan[i], plan[j]] = [plan[j], plan[i]]; }
+  return plan;
+}
+
+/* ══════════ App Firebase phụ (để tạo tài khoản mà KHÔNG làm văng phiên đăng nhập hiện tại) ══════════ */
+async function withSecondaryApp(fn) {
+  const app = initializeApp(firebaseConfig, "seed-" + Date.now());
+  try { return await fn(getAuth(app), getFirestore(app)); }
+  finally { try { await deleteApp(app); } catch (e) {} }
+}
+
+function viError(e) {
+  const c = e && e.code;
+  const map = {
+    "auth/email-already-in-use": "Email đã tồn tại",
+    "auth/weak-password": "Mật khẩu quá yếu (tối thiểu 6 ký tự)",
+    "auth/too-many-requests": "Firebase tạm chặn vì tạo quá nhanh, hãy đợi vài phút rồi thử lại",
+    "auth/operation-not-allowed": "Dự án chưa bật đăng nhập Email/Mật khẩu",
+    "auth/network-request-failed": "Lỗi mạng",
+    "permission-denied": "Firestore Rules không cho phép ghi",
+  };
+  return map[c] || (e && e.message) || String(e);
+}
+
+/* ══════════ TẠO ══════════ */
+$("runBtn").onclick = async () => {
+  const code = $("classCode").value.trim().toUpperCase();
+  const n = Math.min(40, Math.max(1, num("count", 10)));
+  const pLow = num("pLow", 0), pMid = num("pMid", 0), pHigh = num("pHigh", 0), pNone = Math.min(100, Math.max(0, num("pNone", 0)));
+  const opts = { qMin: Math.max(1, num("qMin", 5)), qMax: Math.max(1, num("qMax", 60)), days: Math.max(1, num("days", 14)) };
+  const prefix = ($("prefix").value.trim().toLowerCase().replace(/[^a-z0-9]/g, "") || "demo");
+  const password = $("password").value;
+
+  $("log").innerHTML = ""; $("log").style.display = "none";
+  if (!code) { log("Hãy nhập mã lớp học.", "err"); return; }
+  if (pLow + pMid + pHigh !== 100) { log("Tổng % Thấp + Trung bình + Cao phải đúng 100.", "err"); return; }
+  if (!password || password.length < 6) { log("Mật khẩu chung cần tối thiểu 6 ký tự.", "err"); return; }
+
+  setBusy(true); setProgress(0, n);
+  let ok = 0, fail = 0, classId = null;
+  const plan = buildPlan(n, pLow, pMid, pHigh, pNone);
+  log(`Bắt đầu tạo ${n} học sinh ảo cho lớp ${code}...`, "dim");
+
+  try {
+    await withSecondaryApp(async (sAuth, sDb) => {
+      for (let i = 0; i < plan.length; i++) {
+        const email = `${prefix}.${pick(NAMES)}${rnd(100, 999)}@${DEMO_DOMAIN}`;
+        try {
+          const cred = await createUserWithEmailAndPassword(sAuth, email, password);
+          const uid = cred.user.uid;
+
+          // Lần đầu: tìm lớp theo mã (cần đã đăng nhập nên làm sau khi có tài khoản đầu tiên)
+          if (!classId) {
+            const snap = await getDocs(query(collection(sDb, "classes"), where("code", "==", code), limit(1)));
+            if (snap.empty) {
+              await deleteUser(cred.user);
+              throw Object.assign(new Error(`Không tìm thấy lớp có mã "${code}". Kiểm tra lại mã (mở teacher.html để xem).`), { fatal: true });
+            }
+            classId = snap.docs[0].id;
+            log(`Tìm thấy lớp (id ${classId}).`, "dim");
+          }
+
+          const summary = plan[i] ? genSummary(plan[i], opts) : emptySummary();
+          await setDoc(doc(sDb, "users", uid), { email, role: "student", classId, createdAt: serverTimestamp() });
+          await setDoc(doc(sDb, "classes", classId, "members", uid), {
+            email, joinedAt: serverTimestamp(), updatedAt: serverTimestamp(), ...summary,
+          }, { merge: true });
+
+          ok++;
+          const tag = plan[i] ? { low: "Thấp", mid: "TB", high: "Cao" }[plan[i]] + ` · ACI ${summary.avgAci} · ${summary.entryCount} câu` : "chưa có dữ liệu";
+          log(`✓ ${email}  [${tag}]`, "ok");
+          await signOut(sAuth);
+        } catch (e) {
+          if (e.fatal) throw e;
+          fail++;
+          log(`✗ ${email}: ${viError(e)}`, "err");
+          if (e && e.code === "auth/too-many-requests") throw e;
+        }
+        setProgress(i + 1, n);
+        await sleep(350); // giãn nhịp để tránh bị chặn
+      }
+    });
+  } catch (e) {
+    log("Dừng lại: " + viError(e), "err");
+  }
+
+  log(`Xong: ${ok} thành công, ${fail} lỗi.${ok ? ` Mật khẩu đăng nhập thử: ${password}` : ""}`, ok ? "ok" : "err");
+  if (ok) log("Mở teacher.html (đăng nhập tài khoản giáo viên của lớp) và tải lại trang để xem.", "dim");
+  setBusy(false);
+};
+
+/* ══════════ XÓA học sinh ảo của lớp ══════════ */
+function waitMainUser() {
+  return new Promise((resolve) => {
+    if (mainAuth.currentUser) return resolve(mainAuth.currentUser);
+    const off = mainAuth.onAuthStateChanged((u) => { off(); resolve(u); });
+  });
+}
+
+$("cleanBtn").onclick = async () => {
+  const code = $("classCode").value.trim().toUpperCase();
+  const password = $("password").value;
+  $("log").innerHTML = ""; $("log").style.display = "none";
+  if (!code) { log("Hãy nhập mã lớp học.", "err"); return; }
+  if (!confirm(`Xóa toàn bộ học sinh ảo (@${DEMO_DOMAIN}) khỏi lớp ${code}? Việc này không hoàn tác được.`)) return;
+
+  setBusy(true);
+  try {
+    const user = await waitMainUser();
+    if (!user) { log("Bạn chưa đăng nhập. Hãy đăng nhập bằng tài khoản giáo viên của lớp ở trang chủ (cùng trình duyệt) rồi quay lại.", "err"); setBusy(false); return; }
+
+    const csnap = await getDocs(query(collection(mainDb, "classes"), where("code", "==", code), limit(1)));
+    if (csnap.empty) { log(`Không tìm thấy lớp có mã "${code}" (hoặc tài khoản hiện tại không đọc được).`, "err"); setBusy(false); return; }
+    const classId = csnap.docs[0].id;
+
+    const msnap = await getDocs(collection(mainDb, "classes", classId, "members"));
+    const demos = msnap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((m) => String(m.email || "").endsWith("@" + DEMO_DOMAIN));
+    if (!demos.length) { log("Lớp này không có học sinh ảo nào.", "dim"); setBusy(false); return; }
+
+    log(`Tìm thấy ${demos.length} học sinh ảo. Đang xóa...`, "dim");
+    setProgress(0, demos.length);
+    let ok = 0, fail = 0;
+
+    await withSecondaryApp(async (sAuth, sDb) => {
+      for (let i = 0; i < demos.length; i++) {
+        const m = demos[i];
+        try {
+          const cred = await signInWithEmailAndPassword(sAuth, m.email, password);
+          await deleteDoc(doc(sDb, "classes", classId, "members", cred.user.uid));
+          try { await deleteDoc(doc(sDb, "users", cred.user.uid)); } catch (e) {}
+          await deleteUser(cred.user);
+          ok++; log(`✓ đã xóa ${m.email}`, "ok");
+        } catch (e) {
+          fail++; log(`✗ ${m.email}: ${viError(e)} (kiểm tra mật khẩu chung có đúng không)`, "err");
+        }
+        setProgress(i + 1, demos.length);
+        await sleep(300);
+      }
+    });
+    log(`Xong: đã xóa ${ok}, lỗi ${fail}.`, ok ? "ok" : "err");
+  } catch (e) {
+    log("Lỗi: " + viError(e), "err");
+  }
+  setBusy(false);
+};
+</script>
+</body>
+</html>
